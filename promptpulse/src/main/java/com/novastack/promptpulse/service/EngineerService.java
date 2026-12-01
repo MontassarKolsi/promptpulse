@@ -1,6 +1,6 @@
 package com.novastack.promptpulse.service;
 
-import com.novastack.promptpulse.model.Engineer;
+import com.novastack.promptpulse.dto.EngineerResponse;
 import com.novastack.promptpulse.repository.EngineerRepository;
 import org.springframework.stereotype.Service;
 
@@ -15,17 +15,10 @@ public class EngineerService {
         this.engineerRepository = engineerRepository;
     }
 
-    public List<Engineer> getAllEngineers() {
-        return engineerRepository.findAll();
-    }
-
-    public Engineer getEngineerById(Long id) {
-        return engineerRepository.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException("Engineer not found with ID: " + id));
-    }
-
-    public Engineer saveEngineer(Engineer engineer) {
-        return engineerRepository.save(engineer);
+    public List<EngineerResponse> getAllEngineers() {
+        return engineerRepository.findAll()
+                .stream()
+                .map(EngineerResponse::from)
+                .toList();
     }
 }
