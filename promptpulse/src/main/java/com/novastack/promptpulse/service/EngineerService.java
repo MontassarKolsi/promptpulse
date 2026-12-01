@@ -5,6 +5,7 @@ import com.novastack.promptpulse.dto.QuotaResponse;
 import com.novastack.promptpulse.model.Engineer;
 import com.novastack.promptpulse.repository.EngineerRepository;
 import org.springframework.stereotype.Service;
+import com.novastack.promptpulse.exception.ResourceNotFoundException;
 
 import java.util.List;
 
@@ -31,7 +32,7 @@ public class EngineerService {
     public QuotaResponse getQuota(Long engineerId) {
 
         Engineer engineer = engineerRepository.findById(engineerId)
-                .orElseThrow(() -> new RuntimeException("Engineer not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("Engineer not found."));
 
         Long limit = engineer.getMonthlyTokenLimit().longValue();
         Long consumed = usageService.getMonthlyTokens(engineerId);

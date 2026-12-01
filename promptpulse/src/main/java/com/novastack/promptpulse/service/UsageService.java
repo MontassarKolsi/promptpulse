@@ -7,6 +7,7 @@ import com.novastack.promptpulse.repository.EngineerRepository;
 import com.novastack.promptpulse.repository.LlmModelRepository;
 import com.novastack.promptpulse.repository.UsageLogRepository;
 
+import com.novastack.promptpulse.exception.ResourceNotFoundException;
 import com.novastack.promptpulse.dto.UsageResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,21 +49,29 @@ public class UsageService {
             Integer outputTokens,
             String purpose) {
 
-        // Validate token counts.
-        if (inputTokens == null || outputTokens == null
-                || inputTokens < 0 || outputTokens < 0) {
-            throw new IllegalArgumentException("Token counts must be non-negative.");
-        }
+        // Validate inputs.
+	if (engineerId == null || modelId == null) {
+            throw new IllegalArgumentException("Engineer ID and model ID are required.");
+	}
+
+	if (inputTokens == null || outputTokens == null ||
+                inputTokens < 0 || outputTokens < 0) {
+	    throw new IllegalArgumentException("Token counts must be non-negative.");
+	}
+
+	if (purpose == null || purpose.isBlank()) {
+    	    throw new IllegalArgumentException("Purpose is required.");
+	}
 
         // Find engineer.
         Engineer engineer = engineerRepository.findById(engineerId)
                 .orElseThrow(() ->
-                        new RuntimeException("Engineer not found."));
+                        new ResourceNotFoundException("Engineer not found."));
 
         // Find model.
         LlmModel model = modelRepository.findById(modelId)
                 .orElseThrow(() ->
-                        new RuntimeException("Model not found."));
+                        new ResourceNotFoundException("Model not found."));
 
         // Check whether both are active.
         if (!engineer.isActive()) {
