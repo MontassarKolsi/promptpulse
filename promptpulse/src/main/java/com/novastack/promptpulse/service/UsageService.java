@@ -1,0 +1,102 @@
+package com.novastack.promptpulse.service;
+
+import com.novastack.promptpulse.model.Engineer;
+import com.novastack.promptpulse.model.LlmModel;
+import com.novastack.promptpulse.model.UsageLog;
+import com.novastack.promptpulse.repository.EngineerRepository;
+import com.novastack.promptpulse.repository.LlmModelRepository;
+import com.novastack.promptpulse.repository.UsageLogRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+public class UsageService {
+
+    private final UsageLogRepository usageLogRepository;
+    private final EngineerRepository engineerRepository;
+    private final LlmModelRepository modelRepository;
+
+    public UsageService(
+            UsageLogRepository usageLogRepository,
+            EngineerRepository engineerRepository,
+            LlmModelRepository modelRepository) {
+
+        this.usageLogRepository = usageLogRepository;
+        this.engineerRepository = engineerRepository;
+        this.modelRepository = modelRepository;
+    }
+
+    public List<UsageLog> getAllUsages() {
+        return usageLogRepository.findAll();
+    }
+
+    @Transactional
+    public UsageLog recordUsage(
+            Long engineerId,
+            Long modelId,
+            Integer inputTokens,
+            Integer outputTokens,
+            String purpose) {
+
+        // Validate token counts.
+        if (inputTokens == null || outputTokens == null
+                || inputTokens < 0 || outputTokens < 0) {
+            throw new IllegalArgumentException("Token counts must be non-negative.");
+        }
+
+        // Find engineer.
+        Engineer engineer = engineerRepository.findById(engineerId)
+                .orElseThrow(() ->
+                        new RuntimeException("Engineer not found."));
+
+        // Find model.
+        LlmModel model = modelRepository.findById(modelId)
+                .orElseThrow(() ->
+                        new RuntimeException("Model not found."));
+
+        // Check whether both are active.
+        if (!engineer.isActive()) {
+            throw new IllegalArgumentException("Engineer is inactive.");
+        }
+
+        if (!model.isActive()) {
+            throw new IllegalArgumentException("Model is inactive.");
+        }
+
+        // Create and save usage record.
+        UsageLog usage = new UsageLog(
+                engineer,
+                model,
+                inputTokens,
+                outputTokens,
+                purpose
+        );
+
+        return usageLogRepository.save(usage);
+    }
+
+    public Long getMonthlyTokens(Long engineerId) {
+
+        LocalDate today = LocalDate.now();
+
+        LocalDateTime start = today
+                .withDayOfMonth(1)
+                .atStartOfDay();
+
+        LocalDateTime end = today
+                .withDayOfMonth(1)
+                .plusMonths(1)
+                .atStartOfDay();
+
+        return usageLogRepository.calculateMonthlyTokens(
+                engineerId,
+                start,
+                end
+        );
+    }
+}
