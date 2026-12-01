@@ -1,0 +1,48 @@
+# Maven
+**/target/
+**/build/
+*.class
+*.jar
+*.war
+*.ear
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+.project
+.classpath
+.metadata/
+.settings/
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Java
+*.class
+
+# Temporary files
+*.tmp
+*.swp
+*.bak
+*~
+
+# Local databases / data
+*.sqlite
+*.db
+data/
+
+# Node.js (if bonus frontend is added)
+node_modules/
+dist/
