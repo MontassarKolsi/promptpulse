@@ -1,10 +1,16 @@
 package com.novastack.promptpulse.controller;
 
+import com.novastack.promptpulse.dto.UsageRequest;
 import com.novastack.promptpulse.dto.UsageResponse;
+import com.novastack.promptpulse.model.UsageLog;
 import com.novastack.promptpulse.service.UsageService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -21,5 +27,24 @@ public class UsageController {
     @GetMapping
     public List<UsageResponse> getAllUsages() {
         return usageService.getAllUsages();
+    }
+
+    @PostMapping
+    public ResponseEntity<UsageResponse> recordUsage(
+            @RequestBody UsageRequest request) {
+
+        UsageLog savedUsage = usageService.recordUsage(
+                request.engineerId(),
+                request.modelId(),
+                request.inputTokens(),
+                request.outputTokens(),
+                request.purpose()
+        );
+
+        UsageResponse response = UsageResponse.from(savedUsage);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(response);
     }
 }
