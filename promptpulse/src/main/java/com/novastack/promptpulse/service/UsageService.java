@@ -7,6 +7,7 @@ import com.novastack.promptpulse.repository.EngineerRepository;
 import com.novastack.promptpulse.repository.LlmModelRepository;
 import com.novastack.promptpulse.repository.UsageLogRepository;
 
+import com.novastack.promptpulse.dto.UsageResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,8 +32,12 @@ public class UsageService {
         this.modelRepository = modelRepository;
     }
 
-    public List<UsageLog> getAllUsages() {
-        return usageLogRepository.findAll();
+    @Transactional(readOnly = true)
+    public List<UsageResponse> getAllUsages() {
+        return usageLogRepository.findAll()
+               .stream()
+               .map(UsageResponse::from)
+               .toList();
     }
 
     @Transactional
