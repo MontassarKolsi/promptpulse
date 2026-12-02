@@ -1,6 +1,8 @@
+
 package com.novastack.promptpulse.service;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
@@ -11,7 +13,10 @@ public class AiAssistantService {
 
     private final ChatClient chatClient;
 
-    public AiAssistantService(ChatClient.Builder builder, SessionService sessionService) {
+    public AiAssistantService(
+            ChatClient.Builder builder,
+            SessionService sessionService,
+            ToolCallbackProvider toolCallbackProvider) {
 
         this.chatClient = builder
                 .defaultSystem("""
@@ -20,11 +25,18 @@ public class AiAssistantService {
                         You help engineers understand AI models,
                         token consumption and usage monitoring.
 
+                        When asked about actual engineer usage,
+                        use the available MCP tools to retrieve
+                        real figures from the database.
+
                         Never invent database usage figures.
-                        If asked for actual usage statistics,
-                        explain that database access is not yet available.
+                        If the required tool cannot provide the data,
+                        explain that you cannot retrieve it.
                         """)
-                .defaultAdvisors(SessionAdvisors.builder(sessionService).build())
+                .defaultAdvisors(
+                        SessionAdvisors.builder(sessionService).build()
+                )
+                .defaultTools(toolCallbackProvider)
                 .build();
     }
 

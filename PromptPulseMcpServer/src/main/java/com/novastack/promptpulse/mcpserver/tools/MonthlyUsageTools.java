@@ -59,7 +59,7 @@ public class MonthlyUsageTools {
                 engineer.getId(), start, end
         );
 
-        long quota = engineer.getMonthlyTokenLimit();
+        long quota = engineer.getMonthlyTokenLimit() != null ? engineer.getMonthlyTokenLimit() : 0L;
         long remaining = Math.max(quota - consumed, 0);
 
         String status;
