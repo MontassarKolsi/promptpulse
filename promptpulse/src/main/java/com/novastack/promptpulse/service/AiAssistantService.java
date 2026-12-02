@@ -4,6 +4,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
+import reactor.core.publisher.Flux;
 
 @Service
 public class AiAssistantService {
@@ -33,6 +34,15 @@ public class AiAssistantService {
                 .user(question)
                 .advisors(SessionAdvisors.session(conversationId))
                 .call()
+                .content();
+    }
+
+    public Flux<String> stream(String question, String conversationId) {
+
+        return chatClient.prompt()
+                .user(question)
+                .advisors(SessionAdvisors.session(conversationId))
+                .stream()
                 .content();
     }
 }

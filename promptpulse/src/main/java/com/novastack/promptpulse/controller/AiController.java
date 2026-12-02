@@ -4,6 +4,8 @@ import com.novastack.promptpulse.dto.AiAskRequest;
 import com.novastack.promptpulse.dto.AiAskResponse;
 import com.novastack.promptpulse.service.AiAssistantService;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.MediaType;
+import reactor.core.publisher.Flux;
 
 @RestController
 @RequestMapping("/api/ai")
@@ -17,9 +19,12 @@ public class AiController {
 
     @PostMapping("/ask")
     public AiAskResponse ask(@RequestBody AiAskRequest request) {
-
         String answer = aiAssistantService.ask(request.question(), request.conversationId());
-
         return new AiAskResponse(answer);
+    }
+
+    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<String> stream(@RequestParam String question, @RequestParam String conversationId) {
+        return aiAssistantService.stream(question, conversationId);
     }
 }
