@@ -2,13 +2,15 @@ package com.novastack.promptpulse.service;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
+import org.springframework.ai.session.SessionService;
+import org.springframework.ai.session.advisor.SessionAdvisors;
 
 @Service
 public class AiAssistantService {
 
     private final ChatClient chatClient;
 
-    public AiAssistantService(ChatClient.Builder builder) {
+    public AiAssistantService(ChatClient.Builder builder, SessionService sessionService) {
 
         this.chatClient = builder
                 .defaultSystem("""
@@ -21,13 +23,15 @@ public class AiAssistantService {
                         If asked for actual usage statistics,
                         explain that database access is not yet available.
                         """)
+                .defaultAdvisors(SessionAdvisors.builder(sessionService).build())
                 .build();
     }
 
-    public String ask(String question) {
+    public String ask(String question, String conversationId) {
 
         return chatClient.prompt()
                 .user(question)
+                .advisors(SessionAdvisors.session(conversationId))
                 .call()
                 .content();
     }

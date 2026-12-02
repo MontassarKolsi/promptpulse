@@ -18,7 +18,7 @@ public class AiController {
     @PostMapping("/ask")
     public AiAskResponse ask(@RequestBody AiAskRequest request) {
 
-        String answer = aiAssistantService.ask(request.question());
+        String answer = aiAssistantService.ask(request.question(), request.conversationId());
 
         return new AiAskResponse(answer);
     }
