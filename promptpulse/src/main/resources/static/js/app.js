@@ -279,8 +279,12 @@ document.getElementById("ai-stream").addEventListener("click", async () => {
             for (const frame of frames) {
                 for (const line of frame.split("\n")) {
                     if (line.startsWith("data:")) {
-                        const chunk = line.slice(5).trim();
-                        if (chunk) {
+                        // Remove only the optional single space after "data:"
+                        const chunk = line.startsWith("data: ")
+                            ? line.slice(6)
+                            : line.slice(5);
+
+                        if (chunk.length > 0) {
                             answerBox.textContent += chunk;
                             answerBox.scrollTop = answerBox.scrollHeight;
                         }
