@@ -1,4 +1,3 @@
-
 package com.novastack.promptpulse.mcpserver.tools;
 
 import java.time.LocalDateTime;
@@ -9,20 +8,22 @@ import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
 
 import com.novastack.promptpulse.mcpserver.model.Engineer;
-import com.novastack.promptpulse.mcpserver.repository.EngineerRepository;
 import com.novastack.promptpulse.mcpserver.repository.UsageLogRepository;
+import com.novastack.promptpulse.mcpserver.service.EngineerResolver;
+import com.novastack.promptpulse.mcpserver.service.EngineerResolver.Resolution;
+import com.novastack.promptpulse.mcpserver.service.EngineerResolver.Status;
 
 @Component
 public class MonthlyUsageTools {
 
-    private final EngineerRepository engineerRepository;
+    private final EngineerResolver engineerResolver;
     private final UsageLogRepository usageLogRepository;
 
     public MonthlyUsageTools(
-            EngineerRepository engineerRepository,
-            UsageLogRepository usageLogRepository) {
-
-        this.engineerRepository = engineerRepository;
+            EngineerResolver engineerResolver,
+            UsageLogRepository usageLogRepository
+    ) {
+        this.engineerResolver = engineerResolver;
         this.usageLogRepository = usageLogRepository;
     }
 
@@ -204,14 +205,39 @@ public class MonthlyUsageTools {
     // =====================================================
 
     private Engineer findEngineer(String fullName) {
+        Resolution resolution = engineerResolver.resolve(fullName);
 
-        return engineerRepository
-                .findByFullNameIgnoreCase(fullName)
-                .orElseThrow(() ->
-                    new IllegalArgumentException(
-                        "Engineer not found: " + fullName
-                    )
-                );
+        if (resolution.status() == Status.EXACT_MATCH) {
+            return resolution.candidates().get(0);
+        }
+
+        throw new IllegalArgumentException(
+                switch (resolution.status()) {
+
+                    case PARTIAL_MATCH ->
+                            "Only a partial engineer name was matched. "
+                            + "Ask the user to confirm the suggested engineer first: "
+                            + resolution.candidates().get(0).getFullName();
+
+                    case POSSIBLE_MATCH ->
+                            "A possible engineer name match was found. "
+                            + "Ask the user to confirm: "
+                            + resolution.candidates().get(0).getFullName();
+
+                    case AMBIGUOUS ->
+                            "Multiple engineers match this name: "
+                            + resolution.candidates().stream()
+                                    .map(Engineer::getFullName)
+                                    .toList()
+                            + ". Ask the user to select one.";
+
+                    case NOT_FOUND ->
+                            "Engineer not found: " + fullName;
+
+                    case EXACT_MATCH ->
+                            "Unexpected engineer resolution state.";
+                }
+        );
     }
 
     private long calculateConsumedTokens(Engineer engineer) {
