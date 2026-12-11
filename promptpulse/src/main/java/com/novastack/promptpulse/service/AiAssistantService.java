@@ -2,10 +2,11 @@
 package com.novastack.promptpulse.service;
 
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.tool.ToolCallbackProvider;
-import org.springframework.stereotype.Service;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
+import org.springframework.ai.tool.ToolCallbackProvider;
+import org.springframework.stereotype.Service;
+
 import reactor.core.publisher.Flux;
 
 @Service
@@ -30,8 +31,10 @@ public class AiAssistantService {
                         real figures from the database.
 
                         Never invent database usage figures.
-                        If the required tool cannot provide the data,
+                        Try to use the extracted informations from the user prompt and use them as arguments of the available tools, 
+                        if the required tool cannot provide the data,
                         explain that you cannot retrieve it.
+                        if the data retrived has more informations than you need, just answer with the requested information, dont show the whole data to the user if not demanded.
                         """)
                 .defaultAdvisors(
                         SessionAdvisors.builder(sessionService).build()
