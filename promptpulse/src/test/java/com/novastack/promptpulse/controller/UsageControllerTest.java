@@ -47,7 +47,9 @@ class UsageControllerTest {
         when(usageService.getAllUsages()).thenReturn(List.of(
                 new UsageResponse(
                         1L,
+                        1L,
                         "Nour Ben Salem",
+                        1L,
                         "ChatGPT",
                         1000,
                         500,
