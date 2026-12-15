@@ -62,6 +62,31 @@ public class AiAssistantService {
 
                 8. Only present the attributes requested by the user.
                 Do not display additional database information unless requested.
+
+                9. HISTORICAL TOKEN CONSUMPTION:
+
+                - When the user specifies a month and year for token consumption,
+                convert that period into YYYY-MM format and pass it to
+                getMonthlyConsumedTokens.
+
+                - Examples:
+                "November 2026" -> month = "2026-11"
+                "March 2025" -> month = "2025-03"
+
+                - When the user asks about current-month consumption without
+                specifying another period, omit the optional month parameter.
+
+                - Never use the current month when the user explicitly requests
+                historical consumption.
+
+                - Always report the month returned by the tool.
+
+                10. HISTORICAL QUERY LIMITATIONS:
+
+                - Historical month support currently applies to consumed-token queries.
+                - Monthly quota remains the engineer's configured monthly limit.
+                - Remaining-token and usage-status tools still calculate
+                current-month consumption.
                 """)
                 .defaultAdvisors(
                         SessionAdvisors.builder(sessionService).build()

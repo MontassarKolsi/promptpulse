@@ -35,13 +35,19 @@ public class MonthlyUsageTools {
         name = "getMonthlyConsumedTokens",
         description = """
             Retrieves the total number of tokens consumed by an engineer
-            during the current month.
+            during a specified month.
 
-            Returns only the consumed token count, along with the engineer's
-            name and the month.
+            The month parameter is optional and must use YYYY-MM format.
+            If no month is specified, the current month is used.
+
+            Examples:
+            - November 2026 -> 2026-11
+            - March 2026 -> 2026-03
+
+            Returns the consumed token count, engineer's name, and requested month.
 
             Use this tool when the user asks how many tokens an engineer
-            has consumed or used this month.
+            consumed during a specific month or the current month.
 
             The engineer's full name is required.
             """
@@ -51,10 +57,19 @@ public class MonthlyUsageTools {
                 description = "The engineer's full name, extracted from the conversation.",
                 required = true
             )
-            String fullName) {
+            String fullName,
+
+            @McpToolParam(
+                description = "Optional month in YYYY-MM format. Omit for the current month.",
+                required = false
+            )
+            String month) {
 
         Engineer engineer = findEngineer(fullName);
-        long consumed = calculateConsumedTokens(engineer);
+
+        YearMonth requestedMonth = parseMonth(month);
+
+        long consumed = calculateConsumedTokens(engineer, requestedMonth);
 
         return """
                 Engineer: %s
@@ -62,7 +77,7 @@ public class MonthlyUsageTools {
                 Consumed tokens: %d
                 """.formatted(
                     engineer.getFullName(),
-                    YearMonth.now(),
+                    requestedMonth,
                     consumed
                 );
     }
@@ -135,8 +150,7 @@ public class MonthlyUsageTools {
         Engineer engineer = findEngineer(fullName);
 
         long quota = getQuota(engineer);
-        long consumed = calculateConsumedTokens(engineer);
-        long remaining = Math.max(quota - consumed, 0);
+        long consumed = calculateConsumedTokens(engineer, YearMonth.now());        long remaining = Math.max(quota - consumed, 0);
 
         return """
                 Engineer: %s
@@ -179,8 +193,7 @@ public class MonthlyUsageTools {
         Engineer engineer = findEngineer(fullName);
 
         long quota = getQuota(engineer);
-        long consumed = calculateConsumedTokens(engineer);
-
+        long consumed = calculateConsumedTokens(engineer, YearMonth.now());
         String status;
 
         if (consumed >= quota) {
@@ -240,15 +253,15 @@ public class MonthlyUsageTools {
         );
     }
 
-    private long calculateConsumedTokens(Engineer engineer) {
+    private long calculateConsumedTokens(
+            Engineer engineer,
+            YearMonth month) {
 
-        YearMonth currentMonth = YearMonth.now();
-
-        LocalDateTime start = currentMonth
+        LocalDateTime start = month
                 .atDay(1)
                 .atStartOfDay();
 
-        LocalDateTime end = currentMonth
+        LocalDateTime end = month
                 .plusMonths(1)
                 .atDay(1)
                 .atStartOfDay();
@@ -267,5 +280,20 @@ public class MonthlyUsageTools {
         return engineer.getMonthlyTokenLimit() != null
                 ? engineer.getMonthlyTokenLimit()
                 : 0L;
+    }
+
+    private YearMonth parseMonth(String month) {
+
+        if (month == null || month.isBlank()) {
+            return YearMonth.now();
+        }
+
+        try {
+            return YearMonth.parse(month.trim());
+        } catch (java.time.format.DateTimeParseException exception) {
+            throw new IllegalArgumentException(
+                    "Invalid month format. Please use YYYY-MM, for example 2026-11."
+            );
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.novastack.promptpulse.mcpserver.tools;
 
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -65,7 +66,7 @@ class MonthlyUsageToolsTest {
         mockConsumption(2_500L);
 
         String result = monthlyUsageTools
-                .getMonthlyConsumedTokens(ENGINEER_NAME);
+                .getMonthlyConsumedTokens(ENGINEER_NAME, null);
 
         assertTrue(result.contains(ENGINEER_NAME));
         assertTrue(result.contains("Consumed tokens: 2500"));
@@ -171,7 +172,7 @@ class MonthlyUsageToolsTest {
         mockConsumption(null);
 
         String result = monthlyUsageTools
-                .getMonthlyConsumedTokens(ENGINEER_NAME);
+                .getMonthlyConsumedTokens(ENGINEER_NAME, null);
 
         assertTrue(result.contains("Consumed tokens: 0"));
     }
@@ -191,7 +192,7 @@ class MonthlyUsageToolsTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> monthlyUsageTools.getMonthlyConsumedTokens("Nour")
+                () -> monthlyUsageTools.getMonthlyConsumedTokens("Nour", null)
         );
 
         verifyNoInteractions(usageLogRepository);
@@ -231,12 +232,91 @@ class MonthlyUsageToolsTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> monthlyUsageTools.getMonthlyConsumedTokens(
-                        "Unknown Person"
+                        "Unknown Person",
+                        null
                 )
         );
 
         verifyNoInteractions(usageLogRepository);
     }
+
+        @Test
+        void shouldReturnConsumedTokensForSpecifiedMonth() {
+
+        YearMonth requestedMonth = YearMonth.of(2026, 11);
+
+        LocalDateTime start = requestedMonth
+                .atDay(1)
+                .atStartOfDay();
+
+        LocalDateTime end = requestedMonth
+                .plusMonths(1)
+                .atDay(1)
+                .atStartOfDay();
+
+        when(usageLogRepository.sumTokensForEngineer(
+                ENGINEER_ID,
+                start,
+                end
+        )).thenReturn(3_200L);
+
+        String result = monthlyUsageTools.getMonthlyConsumedTokens(
+                ENGINEER_NAME,
+                "2026-11"
+        );
+
+        assertTrue(result.contains("Month: 2026-11"));
+        assertTrue(result.contains("Consumed tokens: 3200"));
+
+        org.mockito.Mockito.verify(usageLogRepository).sumTokensForEngineer(
+                ENGINEER_ID,
+                start,
+                end
+        );
+        }
+
+        @Test
+        void shouldUseCurrentMonthWhenMonthIsNotSpecified() {
+
+        YearMonth currentMonth = YearMonth.now();
+
+        LocalDateTime start = currentMonth
+                .atDay(1)
+                .atStartOfDay();
+
+        LocalDateTime end = currentMonth
+                .plusMonths(1)
+                .atDay(1)
+                .atStartOfDay();
+
+        when(usageLogRepository.sumTokensForEngineer(
+                ENGINEER_ID,
+                start,
+                end
+        )).thenReturn(2_500L);
+
+        String result = monthlyUsageTools.getMonthlyConsumedTokens(
+                ENGINEER_NAME,
+                null
+        );
+
+        assertTrue(result.contains("Month: " + currentMonth));
+        assertTrue(result.contains("Consumed tokens: 2500"));
+        }
+
+        @Test
+        void shouldRejectInvalidMonthFormat() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> monthlyUsageTools.getMonthlyConsumedTokens(
+                        ENGINEER_NAME,
+                        "November 2026"
+                )
+        );
+
+        verifyNoInteractions(usageLogRepository);
+        }
 
     // -----------------------------------------------------
     // TEST HELPERS
