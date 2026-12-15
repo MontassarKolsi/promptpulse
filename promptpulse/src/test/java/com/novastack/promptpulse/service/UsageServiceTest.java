@@ -93,6 +93,31 @@ class UsageServiceTest {
         verify(usageLogRepository).save(any(UsageLog.class));
     }
 
+        @Test
+        void recordUsage_shouldUseProvidedDateTime() {
+
+        LocalDateTime customDate = LocalDateTime.of(
+                2026, 11, 20, 14, 30
+        );
+
+        when(engineerRepository.findById(1L))
+                .thenReturn(Optional.of(engineer));
+
+        when(modelRepository.findById(1L))
+                .thenReturn(Optional.of(model));
+
+        when(usageLogRepository.save(any(UsageLog.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        UsageLog result = usageService.recordUsage(
+                1L, 1L, 120, 80, "Code review", customDate
+        );
+
+        assertEquals(customDate, result.getUsedAt());
+
+        verify(usageLogRepository).save(any(UsageLog.class));
+        }
+
     // ==============================
     // INPUT VALIDATION
     // ==============================

@@ -95,7 +95,7 @@ class UsageControllerTest {
         when(savedUsage.getUsedAt()).thenReturn(usedAt);
 
         when(usageService.recordUsage(
-                1L, 1L, 120, 80, "Code review"
+                1L, 1L, 120, 80, "Code review", null
         )).thenReturn(savedUsage);
 
         mockMvc.perform(post("/api/usages")
@@ -119,11 +119,52 @@ class UsageControllerTest {
                 .andExpect(jsonPath("$.usedAt").value("2026-12-14T11:00:00"));
     }
 
+        @Test
+        void recordUsage_shouldPassProvidedDateTime() throws Exception {
+
+        LocalDateTime usedAt = LocalDateTime.of(2026, 11, 20, 14, 30);
+
+        Engineer engineer = mock(Engineer.class);
+        LlmModel model = mock(LlmModel.class);
+        UsageLog savedUsage = mock(UsageLog.class);
+
+        when(engineer.getFullName()).thenReturn("Nour Ben Salem");
+        when(model.getModelName()).thenReturn("ChatGPT");
+
+        when(savedUsage.getId()).thenReturn(11L);
+        when(savedUsage.getEngineer()).thenReturn(engineer);
+        when(savedUsage.getModel()).thenReturn(model);
+        when(savedUsage.getInputTokens()).thenReturn(120);
+        when(savedUsage.getOutputTokens()).thenReturn(80);
+        when(savedUsage.getPurpose()).thenReturn("Code review");
+        when(savedUsage.getUsedAt()).thenReturn(usedAt);
+
+        when(usageService.recordUsage(
+                1L, 1L, 120, 80, "Code review", usedAt
+        )).thenReturn(savedUsage);
+
+        mockMvc.perform(post("/api/usages")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                        "engineerId": 1,
+                                        "modelId": 1,
+                                        "inputTokens": 120,
+                                        "outputTokens": 80,
+                                        "purpose": "Code review",
+                                        "usedAt": "2026-11-20T14:30:00"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.usedAt")
+                        .value("2026-11-20T14:30:00"));
+        }
+
     @Test
     void recordUsage_shouldReturn400_whenInputIsInvalid() throws Exception {
 
         when(usageService.recordUsage(
-                1L, 1L, -10, 80, "Code review"
+                1L, 1L, -10, 80, "Code review", null
         )).thenThrow(new IllegalArgumentException(
                 "Token counts must be non-negative."
         ));
@@ -148,7 +189,7 @@ class UsageControllerTest {
     void recordUsage_shouldReturn404_whenEngineerDoesNotExist() throws Exception {
 
         when(usageService.recordUsage(
-                999L, 1L, 120, 80, "Code review"
+                999L, 1L, 120, 80, "Code review", null
         )).thenThrow(new ResourceNotFoundException("Engineer not found."));
 
         mockMvc.perform(post("/api/usages")
@@ -170,7 +211,7 @@ class UsageControllerTest {
     void recordUsage_shouldReturn404_whenModelDoesNotExist() throws Exception {
 
         when(usageService.recordUsage(
-                1L, 999L, 120, 80, "Code review"
+                1L, 999L, 120, 80, "Code review", null
         )).thenThrow(new ResourceNotFoundException("Model not found."));
 
         mockMvc.perform(post("/api/usages")

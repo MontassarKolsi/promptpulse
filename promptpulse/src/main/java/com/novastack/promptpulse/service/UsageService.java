@@ -1,20 +1,20 @@
 package com.novastack.promptpulse.service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.novastack.promptpulse.dto.UsageResponse;
+import com.novastack.promptpulse.exception.ResourceNotFoundException;
 import com.novastack.promptpulse.model.Engineer;
 import com.novastack.promptpulse.model.LlmModel;
 import com.novastack.promptpulse.model.UsageLog;
 import com.novastack.promptpulse.repository.EngineerRepository;
 import com.novastack.promptpulse.repository.LlmModelRepository;
 import com.novastack.promptpulse.repository.UsageLogRepository;
-
-import com.novastack.promptpulse.exception.ResourceNotFoundException;
-import com.novastack.promptpulse.dto.UsageResponse;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.List;
 
 @Service
 public class UsageService {
@@ -49,19 +49,38 @@ public class UsageService {
             Integer outputTokens,
             String purpose) {
 
+        return recordUsage(
+                engineerId,
+                modelId,
+                inputTokens,
+                outputTokens,
+                purpose,
+                null
+        );
+    }
+
+    @Transactional
+    public UsageLog recordUsage(
+            Long engineerId,
+            Long modelId,
+            Integer inputTokens,
+            Integer outputTokens,
+            String purpose,
+            LocalDateTime usedAt) {
+
         // Validate inputs.
-	if (engineerId == null || modelId == null) {
+        if (engineerId == null || modelId == null) {
             throw new IllegalArgumentException("Engineer ID and model ID are required.");
-	}
+        }
 
-	if (inputTokens == null || outputTokens == null ||
+        if (inputTokens == null || outputTokens == null ||
                 inputTokens < 0 || outputTokens < 0) {
-	    throw new IllegalArgumentException("Token counts must be non-negative.");
-	}
+            throw new IllegalArgumentException("Token counts must be non-negative.");
+        }
 
-	if (purpose == null || purpose.isBlank()) {
-    	    throw new IllegalArgumentException("Purpose is required.");
-	}
+        if (purpose == null || purpose.isBlank()) {
+            throw new IllegalArgumentException("Purpose is required.");
+        }
 
         // Find engineer.
         Engineer engineer = engineerRepository.findById(engineerId)
@@ -90,6 +109,10 @@ public class UsageService {
                 outputTokens,
                 purpose
         );
+
+        if (usedAt != null) {
+            usage.setUsedAt(usedAt);
+        }
 
         return usageLogRepository.save(usage);
     }
