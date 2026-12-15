@@ -43,6 +43,27 @@ document.querySelectorAll(".tab").forEach(btn => {
     });
 });
 
+let editingEngineerId = null;
+
+function resetEngineerForm() {
+    const form = document.getElementById("engineer-form");
+
+    form.reset();
+    editingEngineerId = null;
+
+    document.getElementById("engineer-form-title").textContent =
+        "Add engineer";
+
+    document.getElementById("engineer-submit-btn").textContent =
+        "Create engineer";
+
+    const msg = document.getElementById("engineer-form-msg");
+    msg.textContent = "";
+    msg.className = "msg";
+
+    form.hidden = true;
+}
+
 /* DASHBOARD */
 
 async function loadEngineersAndQuotas() {
@@ -84,31 +105,201 @@ function buildQuotaCard(engineer, quota) {
 
     const barClass =
         status === "Quota reached" ? "reached" :
-        status === "Near limit" ? "near" : "";
+            status === "Near limit" ? "near" : "";
 
     const badgeClass =
         status === "Quota reached" ? "danger" :
-        status === "Near limit" ? "warn" : "ok";
+            status === "Near limit" ? "warn" : "ok";
 
     card.innerHTML = `
         <div class="name">${escapeHtml(engineer.fullName)}</div>
+
         <div class="team">${escapeHtml(engineer.team)}
             ${engineer.active ? "" : ' · <span class="badge inactive">inactive</span>'}
         </div>
+
         <div class="quota-bar ${barClass}">
             <span style="width:${Math.min(pct, 100)}%"></span>
         </div>
+
         <div class="quota-meta">
             <span>${formatNum(consumed)} / ${formatNum(limit)} tokens</span>
             <span class="badge ${badgeClass}">${escapeHtml(status)}</span>
         </div>
+
         <div class="quota-meta" style="margin-top:.3rem;">
             <span>${pct.toFixed(1)}%</span>
             <span>${formatNum(Math.max(limit - consumed, 0))} remaining</span>
         </div>
+
+        <div class="form-actions">
+            <button
+                class="btn secondary small"
+                data-action="edit-engineer"
+                data-id="${engineer.id}">
+                Edit
+            </button>
+
+            <button
+                class="btn ${engineer.active ? "danger" : "primary"} small"
+                data-action="toggle-engineer"
+                data-id="${engineer.id}"
+                data-active="${engineer.active}">
+                ${engineer.active ? "Deactivate" : "Activate"}
+            </button>
+        </div>
     `;
     return card;
 }
+
+// Show the form for creating an engineer
+document.getElementById("add-engineer-btn").addEventListener("click", () => {
+    resetEngineerForm();
+
+    const form = document.getElementById("engineer-form");
+    form.hidden = false;
+
+    document.getElementById("engineer-form-title").textContent =
+        "Add engineer";
+
+    form.scrollIntoView({ behavior: "smooth" });
+});
+
+// Cancel engineer creation/editing
+document.getElementById("cancel-engineer-btn").addEventListener("click", () => {
+    resetEngineerForm();
+});
+
+// Create or update an engineer
+document.getElementById("engineer-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+
+    const form = ev.target;
+    const msg = document.getElementById("engineer-form-msg");
+
+    const payload = {
+        fullName: form.elements.namedItem("fullName").value.trim(),
+        team: form.elements.namedItem("team").value.trim(),
+        monthlyTokenLimit: Number(
+            form.elements.namedItem("monthlyTokenLimit").value
+        )
+    };
+
+    const isEditing = editingEngineerId !== null;
+
+    msg.textContent = isEditing ? "Updating engineer…" : "Creating engineer…";
+    msg.className = "msg";
+
+    try {
+        await fetchJSON(
+            isEditing
+                ? `${API.engineers}/${editingEngineerId}`
+                : API.engineers,
+            {
+                method: isEditing ? "PUT" : "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            }
+        );
+
+        toast(
+            isEditing ? "Engineer updated successfully." : "Engineer created successfully.",
+            "ok"
+        );
+
+        resetEngineerForm();
+
+        await Promise.all([
+            loadEngineersAndQuotas(),
+            loadUsageFormOptions()
+        ]);
+
+    } catch (err) {
+        msg.textContent = `✗ ${err.message}`;
+        msg.className = "msg err";
+    }
+});
+
+document.getElementById("engineers-grid").addEventListener("click", async (ev) => {
+    const button = ev.target.closest("button[data-action]");
+
+    if (!button) return;
+
+    const id = Number(button.dataset.id);
+    const action = button.dataset.action;
+
+    // Edit engineer information
+    if (action === "edit-engineer") {
+        try {
+            const engineers = await fetchJSON(API.engineers);
+            const engineer = engineers.find(e => e.id === id);
+
+            if (!engineer) {
+                toast("Engineer not found.", "err");
+                return;
+            }
+
+            const form = document.getElementById("engineer-form");
+
+            editingEngineerId = id;
+
+            form.elements.namedItem("fullName").value = engineer.fullName;
+            form.elements.namedItem("team").value = engineer.team;
+            form.elements.namedItem("monthlyTokenLimit").value =
+                engineer.monthlyTokenLimit;
+
+            form.hidden = false;
+
+            document.getElementById("engineer-form-title").textContent =
+                `Edit engineer #${id}`;
+
+            document.getElementById("engineer-submit-btn").textContent =
+                "Save changes";
+
+            document.getElementById("engineer-form-msg").textContent = "";
+
+            form.scrollIntoView({ behavior: "smooth" });
+
+        } catch (err) {
+            toast(`Could not load engineer: ${err.message}`, "err");
+        }
+
+        return;
+    }
+
+    // Activate or deactivate engineer
+    if (action === "toggle-engineer") {
+        const currentlyActive = button.dataset.active === "true";
+        const newStatus = !currentlyActive;
+
+        const actionText = newStatus ? "activate" : "deactivate";
+
+        if (!confirm(`Are you sure you want to ${actionText} this engineer?`)) {
+            return;
+        }
+
+        try {
+            await fetchJSON(`${API.engineers}/${id}/status`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ active: newStatus })
+            });
+
+            toast(
+                `Engineer ${newStatus ? "activated" : "deactivated"} successfully.`,
+                "ok"
+            );
+
+            await Promise.all([
+                loadEngineersAndQuotas(),
+                loadUsageFormOptions()
+            ]);
+
+        } catch (err) {
+            toast(`Status update failed: ${err.message}`, "err");
+        }
+    }
+});
 
 async function loadModels() {
     const tbody = document.querySelector("#models-table tbody");
@@ -125,13 +316,86 @@ async function loadModels() {
                 <td>${escapeHtml(m.provider)}</td>
                 <td>${escapeHtml(m.modelName)}</td>
                 <td>${m.active
-                    ? '<span class="badge ok">active</span>'
-                    : '<span class="badge inactive">inactive</span>'}</td>
+                ? '<span class="badge ok">active</span>'
+                : '<span class="badge inactive">inactive</span>'}</td>
             </tr>
         `).join("");
     } catch (err) {
         tbody.innerHTML = `<tr><td colspan="4" class="msg err">${escapeHtml(err.message)}</td></tr>`;
     }
+}
+
+const addModelBtn = document.getElementById("add-model-btn");
+const modelForm = document.getElementById("model-form");
+const modelFormMsg = document.getElementById("model-form-msg");
+
+addModelBtn.addEventListener("click", () => {
+    modelForm.reset();
+    modelFormMsg.textContent = "";
+    modelForm.classList.remove("hidden");
+});
+
+document.getElementById("cancel-model-btn").addEventListener("click", () => {
+    modelForm.reset();
+    modelFormMsg.textContent = "";
+    modelForm.classList.add("hidden");
+});
+
+modelForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const provider = document.getElementById("model-provider").value.trim();
+    const modelName = document.getElementById("model-name").value.trim();
+
+    try {
+        await fetchJSON(API.models, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                provider,
+                modelName
+            })
+        });
+
+        toast("AI model added successfully.");
+
+        modelForm.reset();
+        modelForm.classList.add("hidden");
+        modelFormMsg.textContent = "";
+
+        await loadModels();
+        await loadUsageFormOptions();
+
+    } catch (error) {
+        modelFormMsg.textContent = error.message;
+    }
+});
+
+let editingUsageId = null;
+
+function resetUsageForm() {
+    const form = document.getElementById("usage-form");
+
+    form.reset();
+    editingUsageId = null;
+
+    document.getElementById("usage-form-title").textContent =
+        "Record a new usage event";
+
+    document.getElementById("usage-submit-btn").textContent =
+        "Record usage";
+
+    document.getElementById("cancel-edit-btn").hidden = true;
+
+    const msg = document.getElementById("usage-form-msg");
+    msg.textContent = "";
+    msg.className = "msg";
+}
+
+function toDateTimeLocal(value) {
+    return value ? value.slice(0, 16) : "";
 }
 
 /* USAGE */
@@ -146,17 +410,24 @@ async function loadUsageFormOptions() {
             fetchJSON(API.engineers),
             fetchJSON(API.models)
         ]);
+        const activeEngineers = engineers.filter(e => e.active);
+        const activeModels = models.filter(m => m.active);
 
-        engineerSelect.innerHTML = engineers.map(e =>
-            `<option value="${e.id}">${escapeHtml(e.fullName)} (${escapeHtml(e.team)})</option>`
-        ).join("");
+        engineerSelect.innerHTML = activeEngineers.length
+            ? activeEngineers.map(e =>
+                `<option value="${e.id}">${escapeHtml(e.fullName)} (${escapeHtml(e.team)})</option>`
+            ).join("")
+            : `<option value="">No active engineers available</option>`;
+
         quotaSelect.innerHTML = engineers.map(e =>
-            `<option value="${e.id}">${escapeHtml(e.fullName)}</option>`
+            `<option value="${e.id}">${escapeHtml(e.fullName)}${e.active ? "" : " (inactive)"}</option>`
         ).join("");
 
-        modelSelect.innerHTML = models.map(m =>
-            `<option value="${m.id}">${escapeHtml(m.provider)} · ${escapeHtml(m.modelName)}</option>`
-        ).join("");
+        modelSelect.innerHTML = activeModels.length
+            ? activeModels.map(m =>
+                `<option value="${m.id}">${escapeHtml(m.provider)} · ${escapeHtml(m.modelName)}</option>`
+            ).join("")
+            : `<option value="">No active models available</option>`;
     } catch (err) {
         toast(`Failed to load form options: ${err.message}`, "err");
     }
@@ -164,15 +435,19 @@ async function loadUsageFormOptions() {
 
 document.getElementById("usage-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
+
     const form = ev.target;
     const msg = document.getElementById("usage-form-msg");
 
+    const dateTime = form.elements.namedItem("usedAt").value;
+
     const payload = {
-        engineerId: Number(form.engineerId.value),
-        modelId: Number(form.modelId.value),
-        inputTokens: Number(form.inputTokens.value),
-        outputTokens: Number(form.outputTokens.value),
-        purpose: form.purpose.value.trim()
+        engineerId: Number(form.elements.namedItem("engineerId").value),
+        modelId: Number(form.elements.namedItem("modelId").value),
+        inputTokens: Number(form.elements.namedItem("inputTokens").value),
+        outputTokens: Number(form.elements.namedItem("outputTokens").value),
+        purpose: form.elements.namedItem("purpose").value.trim(),
+        usedAt: dateTime ? `${dateTime}:00` : null
     };
 
     if (!payload.purpose) {
@@ -181,20 +456,35 @@ document.getElementById("usage-form").addEventListener("submit", async (ev) => {
         return;
     }
 
-    msg.textContent = "Saving…";
+    const isEditing = editingUsageId !== null;
+
+    msg.textContent = isEditing ? "Updating…" : "Saving…";
     msg.className = "msg";
 
     try {
-        const created = await fetchJSON(API.usages, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
-        msg.textContent = `✓ Usage #${created.id} recorded.`;
-        msg.className = "msg ok";
-        toast(`Usage recorded for ${created.engineerName}`, "ok");
-        form.reset();
-        await Promise.all([loadUsages(), loadEngineersAndQuotas()]);
+        const result = await fetchJSON(
+            isEditing ? `${API.usages}/${editingUsageId}` : API.usages,
+            {
+                method: isEditing ? "PUT" : "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            }
+        );
+
+        toast(
+            isEditing
+                ? `Usage #${editingUsageId} updated.`
+                : `Usage recorded for ${result.engineerName}.`,
+            "ok"
+        );
+
+        resetUsageForm();
+
+        await Promise.all([
+            loadUsages(),
+            loadEngineersAndQuotas()
+        ]);
+
     } catch (err) {
         msg.textContent = `✗ ${err.message}`;
         msg.className = "msg err";
@@ -203,15 +493,23 @@ document.getElementById("usage-form").addEventListener("submit", async (ev) => {
 
 async function loadUsages() {
     const tbody = document.querySelector("#usages-table tbody");
-    tbody.innerHTML = `<tr><td colspan="7" class="muted">Loading…</td></tr>`;
+
+    tbody.innerHTML =
+        `<tr><td colspan="8" class="muted">Loading…</td></tr>`;
+
     try {
         const usages = await fetchJSON(API.usages);
+
         if (!usages.length) {
-            tbody.innerHTML = `<tr><td colspan="7" class="muted">No usage records yet.</td></tr>`;
+            tbody.innerHTML =
+                `<tr><td colspan="8" class="muted">No usage records yet.</td></tr>`;
             return;
         }
-        // newest first
-        usages.sort((a, b) => new Date(b.usedAt) - new Date(a.usedAt));
+
+        usages.sort(
+            (a, b) => new Date(b.usedAt) - new Date(a.usedAt)
+        );
+
         tbody.innerHTML = usages.map(u => `
             <tr>
                 <td>${u.id}</td>
@@ -221,12 +519,121 @@ async function loadUsages() {
                 <td>${formatNum(u.outputTokens)}</td>
                 <td>${escapeHtml(u.purpose)}</td>
                 <td>${formatDate(u.usedAt)}</td>
+                <td>
+                    <div class="actions-cell">
+                        <button
+                            class="btn secondary small"
+                            data-action="edit"
+                            data-id="${u.id}">
+                            Edit
+                        </button>
+
+                        <button
+                            class="btn danger small"
+                            data-action="delete"
+                            data-id="${u.id}">
+                            Delete
+                        </button>
+                    </div>
+                </td>
             </tr>
         `).join("");
+
     } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="7" class="msg err">${escapeHtml(err.message)}</td></tr>`;
+        tbody.innerHTML =
+            `<tr><td colspan="8" class="msg err">${escapeHtml(err.message)}</td></tr>`;
     }
 }
+
+document.querySelector("#usages-table tbody").addEventListener("click", async (ev) => {
+    const button = ev.target.closest("button[data-action]");
+
+    if (!button) return;
+
+    const id = Number(button.dataset.id);
+    const action = button.dataset.action;
+
+    if (action === "edit") {
+        try {
+            const usages = await fetchJSON(API.usages);
+            const usage = usages.find(u => u.id === id);
+
+            if (!usage) {
+                toast("Usage record not found.", "err");
+                return;
+            }
+
+            const form = document.getElementById("usage-form");
+
+            editingUsageId = id;
+
+            form.elements.namedItem("engineerId").value =
+                usage.engineerId ?? "";
+
+            form.elements.namedItem("modelId").value =
+                usage.modelId ?? "";
+
+            form.elements.namedItem("inputTokens").value =
+                usage.inputTokens;
+
+            form.elements.namedItem("outputTokens").value =
+                usage.outputTokens;
+
+            form.elements.namedItem("purpose").value =
+                usage.purpose;
+
+            form.elements.namedItem("usedAt").value =
+                toDateTimeLocal(usage.usedAt);
+
+            document.getElementById("usage-form-title").textContent =
+                `Edit usage #${id}`;
+
+            document.getElementById("usage-submit-btn").textContent =
+                "Save changes";
+
+            document.getElementById("cancel-edit-btn").hidden = false;
+
+            document.getElementById("usage-form-msg").textContent = "";
+
+            form.scrollIntoView({ behavior: "smooth" });
+
+        } catch (err) {
+            toast(`Could not load usage: ${err.message}`, "err");
+        }
+
+        return;
+    }
+
+    if (action === "delete") {
+        const confirmed = confirm(
+            `Are you sure you want to delete usage record #${id}? This action cannot be undone.`
+        );
+
+        if (!confirmed) return;
+
+        try {
+            await fetchJSON(`${API.usages}/${id}`, {
+                method: "DELETE"
+            });
+
+            toast(`Usage #${id} deleted.`, "ok");
+
+            if (editingUsageId === id) {
+                resetUsageForm();
+            }
+
+            await Promise.all([
+                loadUsages(),
+                loadEngineersAndQuotas()
+            ]);
+
+        } catch (err) {
+            toast(`Delete failed: ${err.message}`, "err");
+        }
+    }
+});
+
+document.getElementById("cancel-edit-btn").addEventListener("click", resetUsageForm);
 
 /* ASSISTANT */
 

@@ -1,145 +1,261 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PromptPulse — NovaStack</title>
     <link rel="stylesheet" href="/css/style.css">
 </head>
+
 <body>
-<header class="topbar">
-    <div class="brand">
-        <span class="logo">⚙</span>
-        <div>
-            <h1>PromptPulse</h1>
-            <p class="subtitle">NovaStack · AI usage monitor</p>
-        </div>
-    </div>
-    <nav class="tabs">
-        <button class="tab active" data-tab="dashboard">Dashboard</button>
-        <button class="tab" data-tab="usage">Usage</button>
-        <button class="tab" data-tab="assistant">AI Assistant</button>
-    </nav>
-</header>
-
-<main>
-    <!-- ============ DASHBOARD ============ -->
-    <section id="tab-dashboard" class="panel active">
-        <div class="section-head">
-            <h2>Engineers &amp; quotas</h2>
-            <button class="btn secondary" id="refresh-dashboard">↻ Refresh</button>
-        </div>
-        <div id="engineers-grid" class="grid">
-            <p class="muted">Loading engineers…</p>
-        </div>
-
-        <div class="section-head" style="margin-top:2rem;">
-            <h2>AI models</h2>
-        </div>
-        <div class="card">
-            <table id="models-table">
-                <thead>
-                <tr><th>ID</th><th>Provider</th><th>Model</th><th>Active</th></tr>
-                </thead>
-                <tbody><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
-            </table>
-        </div>
-    </section>
-
-    <!-- ============ USAGE ============ -->
-    <section id="tab-usage" class="panel">
-        <div class="section-head">
-            <h2>Record a new usage event</h2>
-        </div>
-        <form id="usage-form" class="card form">
-            <div class="form-row">
-                <label>Engineer
-                    <select name="engineerId" required></select>
-                </label>
-                <label>Model
-                    <select name="modelId" required></select>
-                </label>
+    <header class="topbar">
+        <div class="brand">
+            <span class="logo">⚙</span>
+            <div>
+                <h1>PromptPulse</h1>
+                <p class="subtitle">NovaStack · AI usage monitor</p>
             </div>
-            <div class="form-row">
-                <label>Input tokens
-                    <input type="number" name="inputTokens" min="0" required>
-                </label>
-                <label>Output tokens
-                    <input type="number" name="outputTokens" min="0" required>
-                </label>
-            </div>
-            <label class="full">Purpose
-                <input type="text" name="purpose" maxlength="200" required>
-            </label>
-            <div class="form-actions">
-                <button type="submit" class="btn primary">Record usage</button>
-                <span id="usage-form-msg" class="msg"></span>
-            </div>
-        </form>
-
-        <div class="section-head" style="margin-top:2rem;">
-            <h2>Usage history</h2>
-            <button class="btn secondary" id="refresh-usage">↻ Refresh</button>
         </div>
-        <div class="card">
-            <table id="usages-table">
-                <thead>
-                <tr>
-                    <th>ID</th><th>Engineer</th><th>Model</th>
-                    <th>In</th><th>Out</th><th>Purpose</th><th>Date</th>
-                </tr>
-                </thead>
-                <tbody><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
-            </table>
-        </div>
-    </section>
+        <nav class="tabs">
+            <button class="tab active" data-tab="dashboard">Dashboard</button>
+            <button class="tab" data-tab="usage">Usage</button>
+            <button class="tab" data-tab="assistant">AI Assistant</button>
+        </nav>
+    </header>
 
-    <!-- ============ ASSISTANT ============ -->
-    <section id="tab-assistant" class="panel">
-        <div class="section-head">
-            <h2>AI Assistant</h2>
-            <p class="muted">Talks to your ChatClient. Streaming calls the MCP tool on demand.</p>
-        </div>
-
-        <div class="card">
-            <label class="full">Conversation ID
-                <div class="inline">
-                    <input type="text" id="conversationId" value="conv-demo-1">
-                    <button class="btn secondary" id="new-conv">New</button>
+    <main>
+        <!-- ============ DASHBOARD ============ -->
+        <section id="tab-dashboard" class="panel active">
+            <div class="section-head">
+                <h2>Engineers &amp; quotas</h2>
+                <div class="form-actions">
+                    <button class="btn primary" id="add-engineer-btn">
+                        + Add engineer
+                    </button>
+                    <button class="btn secondary" id="refresh-dashboard">
+                        ↻ Refresh
+                    </button>
                 </div>
-            </label>
-
-            <label class="full">Question
-                <textarea id="ai-question" rows="2"
-                          placeholder="How many tokens has Nour Ben Salem used this month?"></textarea>
-            </label>
-
-            <div class="form-actions">
-                <button class="btn primary" id="ai-ask">Ask (complete)</button>
-                <button class="btn secondary" id="ai-stream">Stream (SSE)</button>
-                <button class="btn ghost" id="ai-clear">Clear</button>
             </div>
-        </div>
 
-        <div class="card">
-            <h3 class="mini-title">Answer</h3>
-            <div id="ai-answer" class="answer-box"><span class="muted">No answer yet.</span></div>
-        </div>
+            <form id="engineer-form" class="card form" hidden>
+                <h3 class="mini-title" id="engineer-form-title">Add engineer</h3>
 
-        <div class="card">
-            <h3 class="mini-title">Quota reference</h3>
-            <p class="muted">Compare the AI answer with <code>GET /api/engineers/{id}/quota</code>.</p>
-            <div class="inline">
-                <select id="quota-engineer"></select>
-                <button class="btn secondary" id="quota-fetch">Fetch quota</button>
+                <div class="form-row">
+                    <label>Full name
+                        <input type="text" name="fullName" maxlength="150" required>
+                    </label>
+
+                    <label>Team
+                        <input type="text" name="team" maxlength="100" required>
+                    </label>
+                </div>
+
+                <label class="full">Monthly token limit
+                    <input type="number" name="monthlyTokenLimit" min="1" required>
+                </label>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn primary" id="engineer-submit-btn">
+                        Create engineer
+                    </button>
+
+                    <button type="button" class="btn ghost" id="cancel-engineer-btn">
+                        Cancel
+                    </button>
+
+                    <span id="engineer-form-msg" class="msg"></span>
+                </div>
+            </form>
+            <div id="engineers-grid" class="grid">
+                <p class="muted">Loading engineers…</p>
             </div>
-            <pre id="quota-out" class="code-block muted">—</pre>
-        </div>
-    </section>
-</main>
 
-<div id="toast" class="toast"></div>
+            <div class="section-head" style="margin-top:2rem;">
+                <h2>AI models</h2>
+            </div>
+            <div class="card">
+                <div class="section-header">
+                    <h3>AI Models</h3>
+                    <button type="button" class="btn primary" id="add-model-btn">
+                        + Add Model
+                    </button>
+                </div>
 
-<script src="/js/app.js"></script>
+                <form id="model-form" class="form-card hidden">
+                    <h4>Add AI Model</h4>
+
+                    <div class="form-group">
+                        <label for="model-provider">Provider</label>
+                        <input
+                            type="text"
+                            id="model-provider"
+                            name="provider"
+                            placeholder="e.g. Ollama"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="model-name">Model Name</label>
+                        <input
+                            type="text"
+                            id="model-name"
+                            name="modelName"
+                            placeholder="e.g. qwen3.5:9b"
+                            required
+                        >
+                    </div>
+
+                    <p id="model-form-msg" class="form-message"></p>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn primary" id="model-submit-btn">
+                            Save Model
+                        </button>
+                        <button type="button" class="btn secondary" id="cancel-model-btn">
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+                <table id="models-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Provider</th>
+                            <th>Model</th>
+                            <th>Active</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td colspan="4" class="muted">Loading…</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ============ USAGE ============ -->
+        <section id="tab-usage" class="panel">
+            <div class="section-head">
+                <h2 id="usage-form-title">Record a new usage event</h2>
+            </div>
+
+            <form id="usage-form" class="card form">
+                <div class="form-row">
+                    <label>Engineer
+                        <select name="engineerId" required></select>
+                    </label>
+                    <label>Model
+                        <select name="modelId" required></select>
+                    </label>
+                </div>
+
+                <div class="form-row">
+                    <label>Input tokens
+                        <input type="number" name="inputTokens" min="0" required>
+                    </label>
+                    <label>Output tokens
+                        <input type="number" name="outputTokens" min="0" required>
+                    </label>
+                </div>
+
+                <div class="form-row">
+                    <label>Purpose
+                        <input type="text" name="purpose" maxlength="200" required>
+                    </label>
+                    <label>Date and time
+                        <input type="datetime-local" name="usedAt">
+                    </label>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn primary" id="usage-submit-btn">
+                        Record usage
+                    </button>
+                    <button type="button" class="btn ghost" id="cancel-edit-btn" hidden>
+                        Cancel edit
+                    </button>
+                    <span id="usage-form-msg" class="msg"></span>
+                </div>
+            </form>
+
+            <div class="section-head" style="margin-top:2rem;">
+                <h2>Usage history</h2>
+                <button class="btn secondary" id="refresh-usage">↻ Refresh</button>
+            </div>
+            <div class="card">
+                <table id="usages-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Engineer</th>
+                            <th>Model</th>
+                            <th>In</th>
+                            <th>Out</th>
+                            <th>Purpose</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td colspan="8" class="muted">Loading…</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ============ ASSISTANT ============ -->
+        <section id="tab-assistant" class="panel">
+            <div class="section-head">
+                <h2>AI Assistant</h2>
+                <p class="muted">Talks to your ChatClient. Streaming calls the MCP tool on demand.</p>
+            </div>
+
+            <div class="card">
+                <label class="full">Conversation ID
+                    <div class="inline">
+                        <input type="text" id="conversationId" value="conv-demo-1">
+                        <button class="btn secondary" id="new-conv">New</button>
+                    </div>
+                </label>
+
+                <label class="full">Question
+                    <textarea id="ai-question" rows="2"
+                        placeholder="How many tokens has Nour Ben Salem used this month?"></textarea>
+                </label>
+
+                <div class="form-actions">
+                    <button class="btn primary" id="ai-ask">Ask (complete)</button>
+                    <button class="btn secondary" id="ai-stream">Stream (SSE)</button>
+                    <button class="btn ghost" id="ai-clear">Clear</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 class="mini-title">Answer</h3>
+                <div id="ai-answer" class="answer-box"><span class="muted">No answer yet.</span></div>
+            </div>
+
+            <div class="card">
+                <h3 class="mini-title">Quota reference</h3>
+                <p class="muted">Compare the AI answer with <code>GET /api/engineers/{id}/quota</code>.</p>
+                <div class="inline">
+                    <select id="quota-engineer"></select>
+                    <button class="btn secondary" id="quota-fetch">Fetch quota</button>
+                </div>
+                <pre id="quota-out" class="code-block muted">—</pre>
+            </div>
+        </section>
+    </main>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="/js/app.js"></script>
 </body>
+
 </html>
