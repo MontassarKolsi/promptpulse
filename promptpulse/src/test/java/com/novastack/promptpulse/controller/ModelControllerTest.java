@@ -3,16 +3,22 @@ package com.novastack.promptpulse.controller;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.novastack.promptpulse.dto.ModelRequest; 
 import com.novastack.promptpulse.dto.ModelResponse;
 import com.novastack.promptpulse.service.ModelService;
 
@@ -53,4 +59,50 @@ class ModelControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
     }
+
+    @Test
+    void createModel_shouldReturnCreatedModel() throws Exception {
+
+        when(modelService.createModel(any(ModelRequest.class)))
+                .thenReturn(new ModelResponse(
+                        4L,
+                        "Google",
+                        "Gemini",
+                        true
+                ));
+
+        mockMvc.perform(post("/api/models")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "provider": "Google",
+                                    "modelName": "Gemini"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(4))
+                .andExpect(jsonPath("$.provider").value("Google"))
+                .andExpect(jsonPath("$.modelName").value("Gemini"))
+                .andExpect(jsonPath("$.active").value(true));
+
+        verify(modelService).createModel(any(ModelRequest.class));
+    }
+
+    @Test
+    void createModel_shouldReturnBadRequest_whenProviderIsBlank()
+            throws Exception {
+
+        mockMvc.perform(post("/api/models")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "provider": " ",
+                                    "modelName": "Gemini"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verify(modelService, never()).createModel(any(ModelRequest.class));
+    }
+
 }

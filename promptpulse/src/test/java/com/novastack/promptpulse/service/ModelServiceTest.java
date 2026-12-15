@@ -3,14 +3,18 @@ package com.novastack.promptpulse.service;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.novastack.promptpulse.dto.ModelRequest;
 import com.novastack.promptpulse.dto.ModelResponse;
 import com.novastack.promptpulse.model.LlmModel;
 import com.novastack.promptpulse.repository.LlmModelRepository;
@@ -63,4 +67,36 @@ class ModelServiceTest {
 
         verify(modelRepository).findAll();
     }
+
+    @Test
+    void createModel_shouldSaveActiveModel() {
+        // Arrange
+        ModelRequest request = new ModelRequest(
+                "  Google  ",
+                "  Gemini  "
+        );
+
+        when(modelRepository.save(any(LlmModel.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        ModelResponse result = modelService.createModel(request);
+
+        // Assert
+        assertEquals("Google", result.provider());
+        assertEquals("Gemini", result.modelName());
+        assertTrue(result.active());
+
+        ArgumentCaptor<LlmModel> modelCaptor =
+                ArgumentCaptor.forClass(LlmModel.class);
+
+        verify(modelRepository).save(modelCaptor.capture());
+
+        LlmModel savedModel = modelCaptor.getValue();
+
+        assertEquals("Google", savedModel.getProvider());
+        assertEquals("Gemini", savedModel.getModelName());
+        assertTrue(savedModel.isActive());
+    }
+
 }
