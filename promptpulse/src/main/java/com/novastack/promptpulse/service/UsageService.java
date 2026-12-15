@@ -117,6 +117,77 @@ public class UsageService {
         return usageLogRepository.save(usage);
     }
 
+        @Transactional
+        public UsageLog updateUsage(
+                Long usageId,
+                Long engineerId,
+                Long modelId,
+                Integer inputTokens,
+                Integer outputTokens,
+                String purpose,
+                LocalDateTime usedAt) {
+
+        // Validate inputs.
+        if (engineerId == null || modelId == null) {
+                throw new IllegalArgumentException("Engineer ID and model ID are required.");
+        }
+
+        if (inputTokens == null || outputTokens == null ||
+                inputTokens < 0 || outputTokens < 0) {
+                throw new IllegalArgumentException("Token counts must be non-negative.");
+        }
+
+        if (purpose == null || purpose.isBlank()) {
+                throw new IllegalArgumentException("Purpose is required.");
+        }
+
+        // Find the existing usage record.
+        UsageLog usage = usageLogRepository.findById(usageId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Usage record not found."));
+
+        // Find engineer and model.
+        Engineer engineer = engineerRepository.findById(engineerId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Engineer not found."));
+
+        LlmModel model = modelRepository.findById(modelId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Model not found."));
+
+        // Both must be active.
+        if (!engineer.isActive()) {
+                throw new IllegalArgumentException("Engineer is inactive.");
+        }
+
+        if (!model.isActive()) {
+                throw new IllegalArgumentException("Model is inactive.");
+        }
+
+        // Update the existing entity.
+        usage.setEngineer(engineer);
+        usage.setModel(model);
+        usage.setInputTokens(inputTokens);
+        usage.setOutputTokens(outputTokens);
+        usage.setPurpose(purpose);
+
+        if (usedAt != null) {
+                usage.setUsedAt(usedAt);
+        }
+
+        return usageLogRepository.save(usage);
+        }
+
+        @Transactional
+        public void deleteUsage(Long usageId) {
+
+        UsageLog usage = usageLogRepository.findById(usageId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Usage record not found."));
+
+        usageLogRepository.delete(usage);
+        }
+
     public Long getMonthlyTokens(Long engineerId) {
 
         LocalDate today = LocalDate.now();

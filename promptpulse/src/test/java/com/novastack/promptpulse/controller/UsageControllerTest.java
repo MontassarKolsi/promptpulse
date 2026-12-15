@@ -4,15 +4,19 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -158,6 +162,74 @@ class UsageControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.usedAt")
                         .value("2026-11-20T14:30:00"));
+        }
+
+        @Test
+        void updateUsage_shouldReturnUpdatedRecord() throws Exception {
+
+        LocalDateTime usedAt = LocalDateTime.of(2026, 11, 20, 14, 30);
+
+        Engineer engineer = mock(Engineer.class);
+        LlmModel model = mock(LlmModel.class);
+        UsageLog updatedUsage = mock(UsageLog.class);
+
+        when(engineer.getFullName()).thenReturn("Nour Ben Salem");
+        when(model.getModelName()).thenReturn("ChatGPT");
+
+        when(updatedUsage.getId()).thenReturn(10L);
+        when(updatedUsage.getEngineer()).thenReturn(engineer);
+        when(updatedUsage.getModel()).thenReturn(model);
+        when(updatedUsage.getInputTokens()).thenReturn(250);
+        when(updatedUsage.getOutputTokens()).thenReturn(150);
+        when(updatedUsage.getPurpose()).thenReturn("Updated code review");
+        when(updatedUsage.getUsedAt()).thenReturn(usedAt);
+
+        when(usageService.updateUsage(
+                10L, 1L, 1L, 250, 150,
+                "Updated code review", usedAt
+        )).thenReturn(updatedUsage);
+
+        mockMvc.perform(put("/api/usages/10")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                        "engineerId": 1,
+                                        "modelId": 1,
+                                        "inputTokens": 250,
+                                        "outputTokens": 150,
+                                        "purpose": "Updated code review",
+                                        "usedAt": "2026-11-20T14:30:00"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.inputTokens").value(250))
+                .andExpect(jsonPath("$.outputTokens").value(150))
+                .andExpect(jsonPath("$.purpose").value("Updated code review"))
+                .andExpect(jsonPath("$.usedAt").value("2026-11-20T14:30:00"));
+        }
+
+        @Test
+        void deleteUsage_shouldReturn204() throws Exception {
+
+        mockMvc.perform(delete("/api/usages/10"))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(usageService).deleteUsage(10L);
+        }
+
+        @Test
+        void deleteUsage_shouldReturn404_whenUsageDoesNotExist()
+                throws Exception {
+
+        doThrow(new ResourceNotFoundException("Usage record not found."))
+                .when(usageService).deleteUsage(999L);
+
+        mockMvc.perform(delete("/api/usages/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error")
+                        .value("Usage record not found."));
         }
 
     @Test

@@ -213,6 +213,49 @@ class UsageServiceTest {
                 usageLogRepository);
     }
 
+    
+    // ==============================
+    // UPDATED USAGE RECORDING
+    // ==============================
+
+        @Test
+        void updateUsage_shouldUpdateExistingRecord() {
+
+        LocalDateTime updatedDate = LocalDateTime.of(
+                2026, 11, 20, 14, 30
+        );
+
+        UsageLog existingUsage = new UsageLog(
+                engineer, model, 100, 50, "Old purpose"
+        );
+
+        when(usageLogRepository.findById(10L))
+                .thenReturn(Optional.of(existingUsage));
+
+        when(engineerRepository.findById(1L))
+                .thenReturn(Optional.of(engineer));
+
+        when(modelRepository.findById(1L))
+                .thenReturn(Optional.of(model));
+
+        when(usageLogRepository.save(any(UsageLog.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        UsageLog result = usageService.updateUsage(
+                10L, 1L, 1L, 250, 150,
+                "Updated code review", updatedDate
+        );
+
+        assertSame(engineer, result.getEngineer());
+        assertSame(model, result.getModel());
+        assertEquals(250, result.getInputTokens());
+        assertEquals(150, result.getOutputTokens());
+        assertEquals("Updated code review", result.getPurpose());
+        assertEquals(updatedDate, result.getUsedAt());
+
+        verify(usageLogRepository).save(existingUsage);
+        }
+
     // ==============================
     // RESOURCE VALIDATION
     // ==============================
@@ -251,6 +294,23 @@ class UsageServiceTest {
 
         verify(usageLogRepository, never()).save(any());
     }
+
+        @Test
+        void updateUsage_shouldRejectUnknownUsage() {
+
+        when(usageLogRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () ->
+                usageService.updateUsage(
+                        999L, 1L, 1L, 100, 50,
+                        "Testing", LocalDateTime.now()
+                )
+        );
+
+        verifyNoInteractions(engineerRepository, modelRepository);
+        verify(usageLogRepository, never()).save(any());
+        }
 
     // ==============================
     // ACTIVE STATUS VALIDATION
@@ -326,4 +386,39 @@ class UsageServiceTest {
                 1L, expectedStart, expectedEnd
         );
     }
+
+    
+    // ==============================
+    // DELETE USAGE RECORD
+    // =============================
+
+        @Test
+        void deleteUsage_shouldDeleteExistingRecord() {
+
+        UsageLog existingUsage = new UsageLog(
+                engineer, model, 100, 50, "Testing"
+        );
+
+        when(usageLogRepository.findById(10L))
+                .thenReturn(Optional.of(existingUsage));
+
+        usageService.deleteUsage(10L);
+
+        verify(usageLogRepository).findById(10L);
+        verify(usageLogRepository).delete(existingUsage);
+        }
+
+        @Test
+        void deleteUsage_shouldRejectUnknownUsage() {
+
+        when(usageLogRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () ->
+                usageService.deleteUsage(999L)
+        );
+
+        verify(usageLogRepository, never()).delete(any(UsageLog.class));
+        }
+        
 }
