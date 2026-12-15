@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novastack.promptpulse.dto.ModelRequest;
 import com.novastack.promptpulse.dto.ModelResponse;
+import com.novastack.promptpulse.exception.ResourceNotFoundException;
 import com.novastack.promptpulse.model.LlmModel;
 import com.novastack.promptpulse.repository.LlmModelRepository;
 
@@ -38,5 +39,18 @@ public class ModelService {
         LlmModel savedModel = modelRepository.save(model);
 
         return ModelResponse.from(savedModel);
+    }
+
+    @Transactional
+    public ModelResponse updateModelStatus(Long modelId, boolean active) {
+        LlmModel model = modelRepository.findById(modelId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Model not found."));
+
+        model.setActive(active);
+
+        LlmModel updatedModel = modelRepository.save(model);
+
+        return ModelResponse.from(updatedModel);
     }
 }

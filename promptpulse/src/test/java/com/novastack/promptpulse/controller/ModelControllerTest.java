@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -13,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -20,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.novastack.promptpulse.dto.ModelRequest; 
 import com.novastack.promptpulse.dto.ModelResponse;
+import com.novastack.promptpulse.exception.ResourceNotFoundException;
 import com.novastack.promptpulse.service.ModelService;
 
 @WebMvcTest(ModelController.class)
@@ -103,6 +106,62 @@ class ModelControllerTest {
                 .andExpect(status().isBadRequest());
 
         verify(modelService, never()).createModel(any(ModelRequest.class));
+    }
+
+    @Test
+    void updateModelStatus_shouldReturnUpdatedModel_whenDeactivating() throws Exception {
+        ModelResponse response = new ModelResponse(
+                1L, "Ollama", "qwen3.5:9b", false
+        );
+
+        when(modelService.updateModelStatus(1L, false))
+                .thenReturn(response);
+
+        mockMvc.perform(patch("/api/models/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "active": false
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.provider").value("Ollama"))
+                .andExpect(jsonPath("$.active").value(false));
+
+        verify(modelService).updateModelStatus(1L, false);
+    }
+
+    @Test
+    void updateModelStatus_shouldReturnBadRequest_whenActiveIsNull() throws Exception {
+        mockMvc.perform(patch("/api/models/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "active": null
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verify(modelService, never()).updateModelStatus(eq(1L), any(Boolean.class));
+    }
+
+    @Test
+    void updateModelStatus_shouldReturnNotFound_whenModelDoesNotExist() throws Exception {
+        when(modelService.updateModelStatus(99L, false))
+                .thenThrow(new ResourceNotFoundException("Model not found."));
+
+        mockMvc.perform(patch("/api/models/99/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "active": false
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Model not found."));
+
+        verify(modelService).updateModelStatus(99L, false);
     }
 
 }

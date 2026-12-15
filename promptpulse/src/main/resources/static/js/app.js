@@ -303,11 +303,11 @@ document.getElementById("engineers-grid").addEventListener("click", async (ev) =
 
 async function loadModels() {
     const tbody = document.querySelector("#models-table tbody");
-    tbody.innerHTML = `<tr><td colspan="4" class="muted">Loading…</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="muted">Loading…</td></tr>`;
     try {
         const models = await fetchJSON(API.models);
         if (!models.length) {
-            tbody.innerHTML = `<tr><td colspan="4" class="muted">No models found.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="5" class="muted">No models found.</td></tr>`;
             return;
         }
         tbody.innerHTML = models.map(m => `
@@ -318,12 +318,54 @@ async function loadModels() {
                 <td>${m.active
                 ? '<span class="badge ok">active</span>'
                 : '<span class="badge inactive">inactive</span>'}</td>
+                <td class="actions-cell">
+                    <button
+                        class="btn ${m.active ? "danger" : "primary"} small"
+                        data-action="toggle-model"
+                        data-id="${m.id}"
+                        data-active="${m.active}">
+                        ${m.active ? "Deactivate" : "Activate"}
+                    </button>
+                </td>
             </tr>
         `).join("");
     } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="4" class="msg err">${escapeHtml(err.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="msg err">${escapeHtml(err.message)}</td></tr>`;
     }
 }
+document.querySelector("#models-table tbody").addEventListener("click", async (event) => {
+    const button = event.target.closest('[data-action="toggle-model"]');
+
+    if (!button) return;
+
+    const modelId = button.dataset.id;
+    const currentlyActive = button.dataset.active === "true";
+    const newStatus = !currentlyActive;
+
+    const action = newStatus ? "activate" : "deactivate";
+
+    if (!confirm(`Are you sure you want to ${action} this model?`)) {
+        return;
+    }
+
+    try {
+        await fetchJSON(`${API.models}/${modelId}/status`, {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ active: newStatus })
+        });
+
+        toast(`Model ${action}d successfully.`);
+
+        await loadModels();
+        await loadUsageFormOptions();
+
+    } catch (error) {
+        toast(error.message);
+    }
+});
 
 const addModelBtn = document.getElementById("add-model-btn");
 const modelForm = document.getElementById("model-form");
