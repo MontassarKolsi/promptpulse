@@ -1,0 +1,94 @@
+name: PromptPulse CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and test applications
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root_ci_password
+          MYSQL_DATABASE: promptpulse
+          MYSQL_USER: promptpulse_user
+          MYSQL_PASSWORD: promptpulse_ci_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot_ci_password --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+          --health-start-period=20s
+
+    env:
+      DB_USERNAME: promptpulse_user
+      DB_PASSWORD: promptpulse_ci_password
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            promptpulse/pom.xml
+            PromptPulseMcpServer/pom.xml
+
+      - name: Make Maven Wrappers executable
+        run: |
+          chmod +x promptpulse/mvnw
+          chmod +x PromptPulseMcpServer/mvnw
+
+      - name: Package MCP Server
+        working-directory: PromptPulseMcpServer
+        run: ./mvnw -B -DskipTests package
+
+      - name: Start MCP Server
+        working-directory: PromptPulseMcpServer
+        run: |
+          nohup java -jar target/promptpulse-mcp-server-0.0.1-SNAPSHOT.jar > ../mcp-server.log 2>&1 &
+          echo $! > ../mcp-server.pid
+
+          for attempt in $(seq 1 60); do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8081/mcp || true)
+
+            if [ "$status" != "000" ]; then
+              echo "MCP Server is responding (HTTP $status)."
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          echo "MCP Server failed to start."
+          cat ../mcp-server.log
+          exit 1
+
+      - name: Build and test PromptPulse
+        working-directory: promptpulse
+        run: ./mvnw -B clean verify
+
+      - name: Stop MCP Server
+        if: always()
+        run: |
+          if [ -f mcp-server.pid ]; then
+            kill "$(cat mcp-server.pid)" || true
+            rm mcp-server.pid
+          fi
+
+      - name: Build and test MCP Server
+        working-directory: PromptPulseMcpServer
+        run: ./mvnw -B clean verify
